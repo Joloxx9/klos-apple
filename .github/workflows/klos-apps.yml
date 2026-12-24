@@ -44,7 +44,7 @@ jobs:
 
   ipa:
     needs: release
-    runs-on: macos-27
+    runs-on: macos-26
     strategy:
       fail-fast: false
       matrix:
@@ -69,9 +69,12 @@ jobs:
           bundler-cache: true
       - name: Apply the Kłos brand
         run: fork/apply-brand.sh personal
+      - name: Resolve Swift packages
+        run: (cd iosApp && xcodegen generate) && fork/patch-packages.sh "$RUNNER_TEMP/spm"
       - name: Build unsigned ${{ matrix.platform }} IPA
         run: bundle exec fastlane ios ${{ matrix.lane }}
         env:
+          SILO_SOURCE_PACKAGES_PATH: ${{ runner.temp }}/spm
           MARKETING_VERSION: ${{ env.VERSION }}
           BUILD_NUMBER: ${{ github.run_number }}
       - name: Attach IPA to the release
@@ -84,7 +87,7 @@ jobs:
 
   mac:
     needs: release
-    runs-on: macos-27
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,6 +106,8 @@ jobs:
       - name: Generate Xcode project
         working-directory: iosApp
         run: xcodegen generate
+      - name: Resolve Swift packages
+        run: fork/patch-packages.sh "$RUNNER_TEMP/spm"
       - name: Build SiloMac (Release, unsigned)
         working-directory: iosApp
         run: |
@@ -110,6 +115,7 @@ jobs:
           xcodebuild build \
             -project Silo.xcodeproj -scheme SiloMac -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" -disableAutomaticPackageResolution \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
             CODE_SIGN_IDENTITY='' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
