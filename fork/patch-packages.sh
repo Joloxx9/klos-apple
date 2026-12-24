@@ -50,3 +50,5 @@ patch_literal "$AE/IO/DASH/DASHVirtualMP4Reader.swift" \
   's/fetchRange\(offset: offset, length: length, stop: stop\)\.map\(Data\.init\)/fetchRange(offset: offset, length: length, stop: stop).map { Data(\$0) }/'
 patch_literal "$AE/IO/HLSIngest/PersistentHTTP1Transport.swift" \
   's/if let task \{ return \(task, false\) \}/if let task = self.task { return (task, false) }/'
+patch_literal "$AE/Diagnostics/PerFrameBenchmark.swift" \
+  's/let s = steps\.map \{ \$0\[keyPath: kp\] \}\.sorted\(\); return/var s: [Double] = []; for x in steps { s.append(x[keyPath: kp]) }; s.sort(); return/'
