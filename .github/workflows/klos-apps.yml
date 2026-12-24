@@ -44,7 +44,7 @@ jobs:
 
   ipa:
     needs: release
-    runs-on: macos-26
+    runs-on: macos-27
     strategy:
       fail-fast: false
       matrix:
@@ -57,7 +57,9 @@ jobs:
           persist-credentials: false
       - name: Select newest Xcode
         run: |
-          XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          XCODE="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)"
+          [ -n "$XCODE" ] || XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
       - name: Install XcodeGen (pinned, checksum-verified)
@@ -67,12 +69,6 @@ jobs:
           bundler-cache: true
       - name: Apply the Kłos brand
         run: fork/apply-brand.sh personal
-      # The runner's Xcode is not the one upstream pins, so its resolver
-      # disagrees with the committed Package.resolved. Let it resolve.
-      - name: Allow package resolution on this Xcode
-        run: |
-          sed -i '' 's/%w\[-disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile\]/%w[]/' fastlane/Fastfile
-          sed -i '' 's/"-resolvePackageDependencies", "-disableAutomaticPackageResolution",/"-resolvePackageDependencies"]/; /^          "-onlyUsePackageVersionsFromResolvedFile"\]$/d' fastlane/Fastfile
       - name: Build unsigned ${{ matrix.platform }} IPA
         run: bundle exec fastlane ios ${{ matrix.lane }}
         env:
@@ -88,14 +84,16 @@ jobs:
 
   mac:
     needs: release
-    runs-on: macos-26
+    runs-on: macos-27
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Select newest Xcode
         run: |
-          XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          XCODE="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)"
+          [ -n "$XCODE" ] || XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
       - name: Install XcodeGen (pinned, checksum-verified)
@@ -115,8 +113,9 @@ jobs:
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
             CODE_SIGN_IDENTITY='' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            | tee "$RUNNER_TEMP/build.log" | grep -E "error:|BUILD" || true
-          test "${PIPESTATUS[0]}" -eq 0 || { tail -200 "$RUNNER_TEMP/build.log"; exit 1; }
+            > "$RUNNER_TEMP/build.log" 2>&1 && status=0 || status=$?
+          grep -E "error:|BUILD" "$RUNNER_TEMP/build.log" || true
+          test "$status" -eq 0 || { tail -200 "$RUNNER_TEMP/build.log"; exit 1; }
       - name: Ad-hoc sign, zip and attach
         env:
           GH_TOKEN: ${{ github.token }}
