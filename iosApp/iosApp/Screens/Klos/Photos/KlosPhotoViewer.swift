@@ -15,6 +15,7 @@ struct KlosPhotoViewer: View {
     @State private var showInfo = false
     @State private var chromeVisible = true
     @State private var dragOffset: CGFloat = 0
+    @State private var zoomed = false
 
     init(state: KlosPhotoViewerState) {
         self.state = state
@@ -34,7 +35,7 @@ struct KlosPhotoViewer: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if list.indices.contains(index) {
-                KlosPhotoPage(asset: list[index], onTap: { withAnimation { chromeVisible.toggle() } })
+                KlosPhotoPage(asset: list[index], zoomed: $zoomed, onTap: { withAnimation { chromeVisible.toggle() } })
                     .id(list[index].id)
                     .offset(x: dragOffset)
                     .gesture(
@@ -52,7 +53,9 @@ struct KlosPhotoViewer: View {
                                 } else if dy > 140, abs(dy) > abs(dx) {
                                     dismiss()
                                 }
-                            }
+                            },
+                        // A drag on a zoomed photo moves the photo, not the page.
+                        including: zoomed ? .subviews : .all
                     )
             }
             if chromeVisible, list.indices.contains(index) {
@@ -79,7 +82,10 @@ struct KlosPhotoViewer: View {
 
     private func step(_ delta: Int) {
         let next = index + delta
-        if assets.indices.contains(next) { index = next }
+        if assets.indices.contains(next) {
+            zoomed = false
+            index = next
+        }
     }
 
     private func chrome(_ asset: KlosPhotoAsset, count: Int) -> some View {
@@ -132,6 +138,7 @@ struct KlosPhotoViewer: View {
 /// One asset in the viewer.
 struct KlosPhotoPage: View {
     let asset: KlosPhotoAsset
+    @Binding var zoomed: Bool
     let onTap: () -> Void
 
     @State private var scale: CGFloat = 1
@@ -150,6 +157,7 @@ struct KlosPhotoPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: scale > 1.01) { _, now in zoomed = now }
     }
 
     @ViewBuilder

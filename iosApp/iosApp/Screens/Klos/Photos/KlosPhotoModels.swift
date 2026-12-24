@@ -185,7 +185,9 @@ final class KlosPhotoTimeline {
                 libraryId: libraryId, cursor: nextCursor, album: album, filter: filter
             )
             guard gen == generation else { return }
-            assets.append(contentsOf: page.items)
+            // A photo whose date changed between two pages can come twice.
+            let known = Set(assets.map(\.id))
+            assets.append(contentsOf: page.items.filter { !known.contains($0.id) })
             nextCursor = (page.nextCursor?.isEmpty ?? true) ? nil : page.nextCursor
             loadedOnce = true
             failed = false

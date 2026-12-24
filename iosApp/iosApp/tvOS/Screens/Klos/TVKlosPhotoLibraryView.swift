@@ -17,6 +17,7 @@ struct TVKlosPhotoLibraryView: View {
     @State private var albumTrail: [KlosPhotoAlbum] = []
     @State private var albumData: KlosPhotoAlbums?
     @State private var albumTimeline: KlosPhotoTimeline?
+    @State private var albumsFailed = false
     @State private var viewer: TVKlosViewerState?
 
     enum Tab: Hashable { case timeline, albums }
@@ -51,8 +52,7 @@ struct TVKlosPhotoLibraryView: View {
                         }
                     } else if !albumTrail.isEmpty {
                         Button {
-                            albumTrail.removeLast()
-                            Task { await loadAlbums() }
+                            leaveAlbum()
                         } label: {
                             Label(albumTrail.last?.name ?? "", systemImage: "chevron.backward")
                         }
@@ -93,8 +93,15 @@ struct TVKlosPhotoLibraryView: View {
                             }
                         }
                     }
-                    if let albumTimeline {
+                    if albumsFailed {
+                        Text(KlosPhotoText.loadError(locale)).foregroundStyle(.secondary)
+                        Button(KlosPhotoText.retry(locale)) { Task { await loadAlbums() } }
+                    } else if albumData == nil {
+                        ProgressView().frame(maxWidth: .infinity)
+                    } else if let albumTimeline {
                         grid(albumTimeline)
+                    } else if albumData?.albums.isEmpty == true {
+                        Text(KlosPhotoText.empty(locale)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -105,6 +112,8 @@ struct TVKlosPhotoLibraryView: View {
         .task {
             if !timeline.loadedOnce { await timeline.loadMore() }
         }
+        // Back leaves an album before it leaves the library.
+        .onExitCommand(perform: tab == .albums && !albumTrail.isEmpty ? { leaveAlbum() } : nil)
         .fullScreenCover(item: $viewer) { state in
             TVKlosPhotoViewer(state: state)
         }
@@ -138,13 +147,25 @@ struct TVKlosPhotoLibraryView: View {
         }
     }
 
+    private func leaveAlbum() {
+        guard !albumTrail.isEmpty else { return }
+        albumTrail.removeLast()
+        Task { await loadAlbums() }
+    }
+
     private func loadAlbums() async {
         let parent = albumTrail.last?.id
         albumData = nil
         albumTimeline = nil
-        if let result = try? await KlosPhotoAPI.albums(libraryId: library.id, parent: parent) {
-            albumData = result
+        albumsFailed = false
+        let result = try? await KlosPhotoAPI.albums(libraryId: library.id, parent: parent)
+        // A slow answer must not replace the album opened since.
+        guard albumTrail.last?.id == parent else { return }
+        guard let result else {
+            albumsFailed = true
+            return
         }
+        albumData = result
         if let parent {
             let t = KlosPhotoTimeline(libraryId: library.id, album: parent)
             albumTimeline = t
