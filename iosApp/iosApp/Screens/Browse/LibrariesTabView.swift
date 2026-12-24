@@ -309,8 +309,13 @@ struct LibrariesTabView: View {
     private func loadedContent(activeLibrary: Library) -> some View {
         if activeLibrary.isPhotoLibrary {
             // Kłos: a photo library is its timeline and albums.
+            #if os(tvOS)
+            TVKlosPhotoLibraryView(library: activeLibrary, onMoveUp: nil)
+                .id(activeLibrary.id)
+            #else
             KlosPhotoLibraryView(library: activeLibrary)
                 .id(activeLibrary.id)
+            #endif
         } else {
             catalogContent(activeLibrary: activeLibrary)
         }

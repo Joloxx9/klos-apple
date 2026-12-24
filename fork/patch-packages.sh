@@ -52,3 +52,9 @@ patch_literal "$AE/IO/HLSIngest/PersistentHTTP1Transport.swift" \
   's/if let task \{ return \(task, false\) \}/if let task = self.task { return (task, false) }/'
 patch_literal "$AE/Diagnostics/PerFrameBenchmark.swift" \
   's/let s = steps\.map \{ \$0\[keyPath: kp\] \}\.sorted\(\); return/var s: [Double] = []; for x in steps { s.append(x[keyPath: kp]) }; s.sort(); return/'
+
+# Xcode 26's type checker gives up on two long SwiftUI modifier chains in the
+# app (ItemDetailView, TVHomeCustomizeOverlay) that Xcode 27 handles. Raise its
+# scope limit for the app targets instead of rewriting upstream files.
+echo 'OTHER_SWIFT_FLAGS = $(inherited) -Xfrontend -solver-scope-threshold=8388608' >> iosApp/Signing/Local.xcconfig
+echo "raised the Swift solver scope threshold"
