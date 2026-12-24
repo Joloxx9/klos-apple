@@ -1,0 +1,133 @@
+name: klos-apps
+
+# Builds the Kłos apps (fork/apply-brand.sh personal) from this repository:
+# unsigned iOS and tvOS IPAs (re-sign before installing: AltStore / Sideloadly /
+# SideStore for iOS, Xcode for tvOS) and an ad-hoc signed macOS app, published
+# together as one prerelease. Runs on demand and on every push to main.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Marketing version'
+        default: '1.0.0'
+
+concurrency:
+  group: klos-apps
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  VERSION: ${{ inputs.version || '1.0.0' }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.rel.outputs.tag }}
+    steps:
+      - id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]] || { echo "bad version: $VERSION"; exit 1; }
+          TAG="apps-v${VERSION}-build.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Kłos iPhone/iPad, Apple TV and Mac v${VERSION} (build ${GITHUB_RUN_NUMBER})" \
+            --notes "Personal builds of ${GITHUB_SHA::9}. iOS/tvOS IPAs are unsigned: re-sign before installing. Mac: unzip, move to Applications, then run: xattr -cr /Applications/Kłos.app"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  ipa:
+    needs: release
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: iOS, lane: ipa_ios_unsigned, ipa_path: build/ios-unsigned/Silo-unsigned.ipa, asset: Klos-iOS-unsigned.ipa }
+          - { platform: tvOS, lane: ipa_tvos_unsigned, ipa_path: build/tvos-unsigned/SiloTV-unsigned.ipa, asset: Klos-tvOS-unsigned.ipa }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select newest Xcode
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Install XcodeGen (pinned, checksum-verified)
+        uses: ./.github/actions/install-xcodegen
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - name: Apply the Kłos brand
+        run: fork/apply-brand.sh personal
+      # The runner's Xcode is not the one upstream pins, so its resolver
+      # disagrees with the committed Package.resolved. Let it resolve.
+      - name: Allow package resolution on this Xcode
+        run: |
+          sed -i '' 's/%w\[-disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile\]/%w[]/' fastlane/Fastfile
+          sed -i '' 's/"-resolvePackageDependencies", "-disableAutomaticPackageResolution",/"-resolvePackageDependencies"]/; /^          "-onlyUsePackageVersionsFromResolvedFile"\]$/d' fastlane/Fastfile
+      - name: Build unsigned ${{ matrix.platform }} IPA
+        run: bundle exec fastlane ios ${{ matrix.lane }}
+        env:
+          MARKETING_VERSION: ${{ env.VERSION }}
+          BUILD_NUMBER: ${{ github.run_number }}
+      - name: Attach IPA to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          cp "${{ matrix.ipa_path }}" "${{ matrix.asset }}"
+          gh release upload "$TAG" "${{ matrix.asset }}" --repo "$GITHUB_REPOSITORY" --clobber
+
+  mac:
+    needs: release
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Select newest Xcode
+        run: |
+          XCODE="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Install XcodeGen (pinned, checksum-verified)
+        uses: ./.github/actions/install-xcodegen
+      - name: Apply the Kłos brand
+        run: fork/apply-brand.sh personal
+      - name: Generate Xcode project
+        working-directory: iosApp
+        run: xcodegen generate
+      - name: Build SiloMac (Release, unsigned)
+        working-directory: iosApp
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Silo.xcodeproj -scheme SiloMac -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            CODE_SIGN_IDENTITY='' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            | tee "$RUNNER_TEMP/build.log" | grep -E "error:|BUILD" || true
+          test "${PIPESTATUS[0]}" -eq 0 || { tail -200 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Ad-hoc sign, zip and attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: |
+          APP="$RUNNER_TEMP/dd/Build/Products/Release/Silo.app"
+          test -d "$APP"
+          . fork/brand.env
+          mv "$APP" "$(dirname "$APP")/$APP_NAME.app"
+          APP="$(dirname "$APP")/$APP_NAME.app"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          ditto -c -k --keepParent "$APP" Klos-macOS.zip
+          gh release upload "$TAG" Klos-macOS.zip --repo "$GITHUB_REPOSITORY" --clobber
