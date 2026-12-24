@@ -27,3 +27,26 @@ if grep -rn --include='*.swift' -E 'defer \{ \$0 = ' "${roots[@]}"; then
   echo "unpatched \$0-in-defer constructs remain" >&2
   exit 1
 fi
+
+# Swift 6.2 / iOS 26 SDK spots in AetherEngine: an expression too slow to
+# type-check, an ambiguous Data.init, and a shorthand `if let` that resolves
+# to the tuple being declared. Each is rewritten only where it still appears.
+patch_literal() { # file, perl substitution
+  local f="$1" expr="$2"
+  [ -f "$f" ] || return 0
+  chmod u+w "$f"
+  if perl -0pi -e "\$n += $expr; END { exit(\$n ? 0 : 3) }" "$f"; then
+    echo "patched $f"
+  else
+    echo "pattern not found (fine if upstream changed it): $f"
+  fi
+}
+AE="$SP/checkouts/AetherEngine/Sources/AetherEngine"
+patch_literal "$AE/Diagnostics/PerFrameBenchmark.swift" \
+  's/let rbsp: \[UInt8\] = \[137, 24\] \+ \[UInt8\]\(hdr10\.masteringDisplay \?\? Data\(\)\) \+ \[144, 4\] \+ \[UInt8\]\(hdr10\.contentLightLevel \?\? Data\(\)\) \+ \[0x80\]/var rbsp: [UInt8] = [137, 24]; rbsp += [UInt8](hdr10.masteringDisplay ?? Data()); rbsp += [144, 4]; rbsp += [UInt8](hdr10.contentLightLevel ?? Data()); rbsp.append(0x80)/'
+patch_literal "$AE/Diagnostics/PerFrameBenchmark.swift" \
+  's/return nals\.flatMap \{ n in \[UInt8\(\(n\.count >> 24\) & 0xFF\), UInt8\(\(n\.count >> 16\) & 0xFF\), UInt8\(\(n\.count >> 8\) & 0xFF\), UInt8\(n\.count & 0xFF\)\] \+ n \}/var out: [UInt8] = []; for n in nals { let c = n.count; out.append(UInt8((c >> 24) & 0xFF)); out.append(UInt8((c >> 16) & 0xFF)); out.append(UInt8((c >> 8) & 0xFF)); out.append(UInt8(c & 0xFF)); out += n }; return out/'
+patch_literal "$AE/IO/DASH/DASHVirtualMP4Reader.swift" \
+  's/fetchRange\(offset: offset, length: length, stop: stop\)\.map\(Data\.init\)/fetchRange(offset: offset, length: length, stop: stop).map { Data(\$0) }/'
+patch_literal "$AE/IO/HLSIngest/PersistentHTTP1Transport.swift" \
+  's/if let task \{ return \(task, false\) \}/if let task = self.task { return (task, false) }/'
