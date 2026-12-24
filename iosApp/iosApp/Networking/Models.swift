@@ -277,7 +277,8 @@ enum SiloMediaType {
     // Accept book aliases for individual items only. A book library can contain ebooks.
     private static let audiobooks = audiobookLibraries.union(["book", "books"])
     private static let playable = movies.union(audiobooks).union(episodes)
-    private static let libraryTypes = movies.union(series).union(audiobookLibraries).union(["mixed"])
+    // Kłos: "photos" is a photo library (Screens/Klos/Photos).
+    private static let libraryTypes = movies.union(series).union(audiobookLibraries).union(["mixed", "photo", "photos"])
     private static let sectionTypes = playable.union(series)
 
     static func isAudiobook(_ type: String) -> Bool {
@@ -308,6 +309,11 @@ enum SiloMediaType {
     /// A mixed library holds movies and series, each with its own concrete type.
     static func isMixedLibrary(_ type: String) -> Bool {
         normalized(type) == "mixed"
+    }
+
+    /// A Kłos photo library: photos and videos, never catalog items.
+    static func isPhotoLibrary(_ type: String) -> Bool {
+        ["photo", "photos"].contains(normalized(type))
     }
 
     static func isSupportedLibrary(_ type: String) -> Bool {
@@ -1708,6 +1714,7 @@ struct Library: Codable, Identifiable, Hashable {
     var isSeriesLibrary: Bool { SiloMediaType.isSeries(type) }
     var isMixedLibrary: Bool { SiloMediaType.isMixedLibrary(type) }
     var isSupportedLibrary: Bool { SiloMediaType.isSupportedLibrary(type) }
+    var isPhotoLibrary: Bool { SiloMediaType.isPhotoLibrary(type) }
 }
 
 /// The viewer's supported libraries, built from `GET /api/v2/user/libraries`

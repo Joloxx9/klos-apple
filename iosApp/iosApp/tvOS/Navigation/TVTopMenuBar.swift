@@ -72,6 +72,8 @@ enum TVLibraryTabType: String, CaseIterable, Hashable {
     case series
     case music
     case audiobooks
+    /// Kłos photo libraries.
+    case photos
 
     /// The tab's label in the top bar.
     var label: LocalizedStringResource {
@@ -80,6 +82,7 @@ enum TVLibraryTabType: String, CaseIterable, Hashable {
         case .series: return .topBarSeries
         case .music: return .topBarMusic
         case .audiobooks: return .topBarAudiobooks
+        case .photos: return LocalizedStringResource(stringLiteral: KlosPhotoText.photos(AppLanguage.displayedLocale))
         }
     }
 
@@ -92,6 +95,7 @@ enum TVLibraryTabType: String, CaseIterable, Hashable {
         case .series: return .menuLibrariesSeriesSpoken
         case .music: return .menuLibrariesMusicSpoken
         case .audiobooks: return .menuLibrariesAudiobooksSpoken
+        case .photos: return LocalizedStringResource(stringLiteral: KlosPhotoText.photos(AppLanguage.displayedLocale))
         }
     }
 
@@ -104,6 +108,7 @@ enum TVLibraryTabType: String, CaseIterable, Hashable {
         case .series: return LibraryIcon.series
         case .music: return LibraryIcon.music
         case .audiobooks: return LibraryIcon.audiobooks
+        case .photos: return LibraryIcon.photos
         }
     }
 
@@ -116,6 +121,7 @@ enum TVLibraryTabType: String, CaseIterable, Hashable {
         case .series: return library.isSeriesLibrary || library.isMixedLibrary
         case .music: return library.type == "music"
         case .audiobooks: return library.isAudiobookLibrary
+        case .photos: return library.isPhotoLibrary
         }
     }
 }

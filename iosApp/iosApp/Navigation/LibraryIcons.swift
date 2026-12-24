@@ -8,6 +8,8 @@ enum LibraryIcon {
     static let series = "tv"
     static let music = "music.note"
     static let audiobooks = "book.closed"
+    /// Kłos photo libraries.
+    static let photos = "photo.on.rectangle.angled"
     static let books = "books.vertical"
     static let mixed = "square.stack.3d.up"
     static let generic = "rectangle.stack"

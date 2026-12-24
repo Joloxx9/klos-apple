@@ -26,7 +26,16 @@ struct TVLibraryTypeTabView: View {
 
     var body: some View {
         Group {
-            if let activeLibrary {
+            if let activeLibrary, activeLibrary.isPhotoLibrary {
+                // Kłos: a photo library is its timeline and albums.
+                TVKlosPhotoLibraryView(
+                    library: activeLibrary,
+                    focusRequest: focusRequest,
+                    isTopMenuFocused: isTopMenuFocused,
+                    onMoveUp: onTopMenuFocusRequest
+                )
+                .id(activeLibrary.id)
+            } else if let activeLibrary {
                 ZStack(alignment: .top) {
                     pillContent(for: activeLibrary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -69,6 +78,7 @@ struct TVLibraryTypeTabView: View {
         case .series: return .libraryNoLibrariesOfTypeSeries
         case .music: return .libraryNoLibrariesOfTypeMusic
         case .audiobooks: return .libraryNoLibrariesOfTypeAudiobooks
+        case .photos: return LocalizedStringResource(stringLiteral: KlosPhotoText.empty(AppLanguage.displayedLocale))
         }
     }
 
@@ -82,7 +92,7 @@ struct TVLibraryTypeTabView: View {
         switch type {
         case .movies: return .movie
         case .series: return .series
-        case .music, .audiobooks: return nil
+        case .music, .audiobooks, .photos: return nil
         }
     }
 

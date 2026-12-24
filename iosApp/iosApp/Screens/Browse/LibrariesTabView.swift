@@ -307,6 +307,17 @@ struct LibrariesTabView: View {
 
     @ViewBuilder
     private func loadedContent(activeLibrary: Library) -> some View {
+        if activeLibrary.isPhotoLibrary {
+            // Kłos: a photo library is its timeline and albums.
+            KlosPhotoLibraryView(library: activeLibrary)
+                .id(activeLibrary.id)
+        } else {
+            catalogContent(activeLibrary: activeLibrary)
+        }
+    }
+
+    @ViewBuilder
+    private func catalogContent(activeLibrary: Library) -> some View {
         #if os(iOS)
         dockedContent(activeLibrary: activeLibrary)
         #else
