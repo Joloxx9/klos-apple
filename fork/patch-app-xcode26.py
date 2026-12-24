@@ -47,29 +47,28 @@ extension ItemDetailPhoneContent {
 """,
 )
 
-# ItemDetailView: the unreachable-server alert's binding becomes a property.
-patch(
-    "iosApp/iosApp/Screens/Detail/ItemDetailView.swift",
-    """            isPresented: Binding(
-                get: { unreachablePlayRequest != nil },
-                set: { if !$0 { unreachablePlayRequest = nil } }
-            ),
-            presenting: unreachablePlayRequest""",
-    """            isPresented: klosUnreachableShown,
-            presenting: unreachablePlayRequest""",
-    append="""
-#if !os(tvOS)
-extension ItemDetailPhoneContent {
-    fileprivate var klosUnreachableShown: Binding<Bool> {
-        Binding<Bool>(
-            get: { unreachablePlayRequest != nil },
-            set: { shown in if !shown { unreachablePlayRequest = nil } }
-        )
-    }
-}
-#endif
-""",
-)
+# ItemDetailView: each `Binding(get: { x != nil }, set: { ... x = nil })` the
+# alerts build inline becomes a property.
+def nil_bindings(path):
+    import re
+    p = pathlib.Path(path)
+    s = p.read_text()
+    rx = re.compile(r"Binding\(\s*get: \{ (\w+) != nil \},\s*set: \{ if !\$0 \{ \1 = nil \} \}\s*\)")
+    names = sorted(set(rx.findall(s)))
+    if not names:
+        print(f"no inline nil bindings in {path}; skipped")
+        return
+    s = rx.sub(lambda m: f"klosShown_{m.group(1)}", s)
+    props = "".join(
+        f"""    fileprivate var klosShown_{n}: Binding<Bool> {{
+        Binding<Bool>(get: {{ {n} != nil }}, set: {{ shown in if !shown {{ {n} = nil }} }})
+    }}
+""" for n in names)
+    s += "\n#if !os(tvOS)\nextension ItemDetailPhoneContent {\n" + props + "}\n#endif\n"
+    p.write_text(s)
+    print(f"patched {path}: {', '.join(names)}")
+
+nil_bindings("iosApp/iosApp/Screens/Detail/ItemDetailView.swift")
 
 # TVHomeCustomizeOverlay: each footer pill is built by its own method with
 # its values computed up front.
