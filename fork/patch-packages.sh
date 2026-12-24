@@ -17,7 +17,8 @@ if [ "$major" -ge 27 ]; then
 fi
 roots=("$SP/checkouts")
 # `{ defer { $0 = x }; return $0 }`: Swift < 6.3 rejects $0 inside defer.
-grep -rlZ --include='*.swift' -E 'defer \{ \$0 = ' "${roots[@]}" | while IFS= read -r -d '' f; do
+# (BSD grep: -Z means decompress, so the list is newline separated.)
+grep -rl --include='*.swift' -E 'defer \{ \$0 = ' "${roots[@]}" | while IFS= read -r f; do
   chmod u+w "$f"
   perl -0pi -e 's/\{ defer \{ \$0 = ([^}]*?) \}; return \$0 \}/{ state in defer { state = $1 }; return state }/g' "$f"
   echo "patched $f"
