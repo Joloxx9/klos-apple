@@ -30,7 +30,7 @@ patch(
         }) { box in""",
     """        .sheet(item: $controlRequestBox, onDismiss: klosControlPickerDismissed) { box in""",
     append="""
-#if !os(tvOS)
+#if os(iOS)
 extension ItemDetailPhoneContent {
     fileprivate func klosControlPickerDismissed() {
         router.refitItemDetail()
@@ -41,6 +41,30 @@ extension ItemDetailPhoneContent {
         } else {
             siloControl.showRemoteControl()
         }
+    }
+}
+#endif
+""",
+)
+
+# ItemDetailView: the unreachable-server alert's binding becomes a property.
+patch(
+    "iosApp/iosApp/Screens/Detail/ItemDetailView.swift",
+    """            isPresented: Binding(
+                get: { unreachablePlayRequest != nil },
+                set: { if !$0 { unreachablePlayRequest = nil } }
+            ),
+            presenting: unreachablePlayRequest""",
+    """            isPresented: klosUnreachableShown,
+            presenting: unreachablePlayRequest""",
+    append="""
+#if !os(tvOS)
+extension ItemDetailPhoneContent {
+    fileprivate var klosUnreachableShown: Binding<Bool> {
+        Binding<Bool>(
+            get: { unreachablePlayRequest != nil },
+            set: { shown in if !shown { unreachablePlayRequest = nil } }
+        )
     }
 }
 #endif
