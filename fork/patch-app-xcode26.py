@@ -70,6 +70,44 @@ def nil_bindings(path):
 
 nil_bindings("iosApp/iosApp/Screens/Detail/ItemDetailView.swift")
 
+# ItemDetailView: the phone detail page's body is one modifier chain too long
+# for Xcode 26; split it into stages that are type-checked one at a time.
+def split_body(path):
+    p = pathlib.Path(path)
+    s = p.read_text()
+    head = "    var body: some View {\n        Group {"
+    cuts = [
+        "\n        .onAppear {\n",
+        "\n        #if os(iOS)\n        .onReceive(NotificationCenter.default.publisher(for: .metadataItemDidChange))",
+        "\n        #if os(iOS)\n        // The card draws its own floating controls",
+    ]
+    end = "\n        #endif\n    }\n"
+    start = s.find(head)
+    if start < 0:
+        print(f"body not found in {path}; skipped")
+        return
+    pos = [s.find(c, start) for c in cuts]
+    if min(pos) < 0 or pos != sorted(pos):
+        print(f"body cut points not found in {path}; skipped")
+        return
+    stop = s.find(end, pos[-1])
+    if stop < 0:
+        print(f"body end not found in {path}; skipped")
+        return
+    stop += len("\n        #endif")
+    body = s[start + len("    var body: some View {\n"):stop]
+    rel = [x - start - len("    var body: some View {\n") for x in pos]
+    chunks = [body[:rel[0]]] + [body[rel[i]:(rel[i + 1] if i + 1 < len(rel) else len(body))] for i in range(len(rel))]
+    out = "    var body: some View {\n        klosStage3(klosStage2(klosStage1(klosStage0)))\n    }\n\n"
+    out += "    private var klosStage0: some View {\n" + chunks[0] + "\n    }\n"
+    for i, c in enumerate(chunks[1:], 1):
+        out += f"\n    private func klosStage{i}(_ content: some View) -> some View {{\n        content" + c + "\n    }\n"
+    s = s[:start] + out + s[stop + len("\n    }\n"):]
+    p.write_text(s)
+    print(f"patched {path}: body split in {len(chunks)} stages")
+
+split_body("iosApp/iosApp/Screens/Detail/ItemDetailView.swift")
+
 # TVHomeCustomizeOverlay: each footer pill is built by its own method with
 # its values computed up front.
 patch(
