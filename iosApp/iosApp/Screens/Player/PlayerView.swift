@@ -362,6 +362,9 @@ struct PlayerView: View {
                         }
                         #endif
 
+                        // Kłos: who is on screen, while paused.
+                        KlosOnScreenPanel(viewModel: viewModel)
+
                         subtitleSyncIndicator
                             #if os(iOS)
                             .allowsHitTesting(!viewModel.touchesLocked)

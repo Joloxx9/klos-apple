@@ -492,6 +492,13 @@ class PlayerViewModel {
         lastLoadRequest?.contentId
     }
 
+    /// Kłos: the server file whose on-screen cast to show, nil for a download.
+    var klosOnScreenTarget: KlosOnScreenTarget? {
+        guard offlinePlaybackContext == nil, let detail = currentWatchDetail,
+              let version = currentSelectedVersion else { return nil }
+        return KlosOnScreenTarget(contentId: detail.contentId, fileId: mountedFileId ?? version.fileId)
+    }
+
     @ObservationIgnored var sendGroupTransport: ((String, Double?) -> Bool)?
     @ObservationIgnored var pendingGroupPlayIntent: (() -> Bool?)?
     /// The newest group seek this screen asked for and has not performed.

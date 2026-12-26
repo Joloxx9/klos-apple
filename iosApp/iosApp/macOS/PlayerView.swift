@@ -241,6 +241,9 @@ private struct MacPlayerScreen: View {
                 .padding(.top, 72)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
+                // Kłos: who is on screen, while paused.
+                KlosOnScreenPanel(viewModel: viewModel)
+
                 if let notice = viewModel.subtitleSync.notice {
                     SubtitleSyncIndicator(notice: notice) {
                         viewModel.subtitleSync.dismissNotice()
