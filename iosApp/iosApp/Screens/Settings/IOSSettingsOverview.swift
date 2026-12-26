@@ -421,7 +421,7 @@ struct IOSSettingsOverview: View {
         case .appearance:
             return uiCustomization.cardPresentation.posterSize.title
         case .playback:
-            return .verbatim(viewModel.preferredQualityLabel)
+            return viewModel.preferredQualityLabel
         case .subtitles:
             return .verbatim(viewModel.subtitleLanguageName)
         case .downloads:
@@ -461,6 +461,10 @@ struct IOSSettingsOverview: View {
                 "every time", "hours", "who's watching", "pin", "language", "metadata",
                 "audiobooks", "watch party", "features"
             ) || matches(.settingsSearchIosTermsAudiobooks, "audiobooks", "navigation", "library")
+                || (viewModel.offersNotInterested && matches(
+                    .settingsSearchIosTermsNotInterested,
+                    "not interested", "recommendations", "recommended", "for you", "hidden", "hide", "thumbs down"
+                ))
         case .appearance:
             return matches(
                 .settingsSearchIosTermsInterface,

@@ -1,4 +1,3 @@
-#if os(macOS)
 import AppKit
 import SwiftUI
 
@@ -125,7 +124,8 @@ struct MacSettingsSceneView: View {
             guard sessionKey.isAuthenticated else { return }
             async let settingsLoad: Void = freshSettings.loadSettings()
             async let signInLoad: Void = freshSignIn.load()
-            _ = await (settingsLoad, signInLoad)
+            async let notInterestedLoad: Void = freshSettings.loadNotInterestedOffer()
+            _ = await (settingsLoad, signInLoad, notInterestedLoad)
         }
     }
 
@@ -298,4 +298,3 @@ struct MacSettingsSceneView: View {
         NSApp.activate(ignoringOtherApps: true)
     }
 }
-#endif

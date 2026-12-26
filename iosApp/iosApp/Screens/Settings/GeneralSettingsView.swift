@@ -43,11 +43,25 @@ struct GeneralSettingsView: View {
             if isAuthenticated {
                 featuresSection
             }
+
+            if isAuthenticated, activeViewModel.offersNotInterested {
+                TheatreGlassSection {
+                    TheatreGlassNavigationRow(
+                        title: .settingsNotInterestedTitle,
+                        subtitle: .settingsNotInterestedSummary
+                    ) {
+                        NotInterestedSettingsView()
+                    }
+                }
+            }
         }
         .settingsPage(title: .settingsCategoryGeneral)
         .siloNavigationTitleDisplayMode(.inline)
         .siloToolbarColorSchemeDark()
         .onAppear(perform: navPrefs.refresh)
+        .task {
+            if isAuthenticated { await activeViewModel.loadNotInterestedOffer() }
+        }
         .task {
             async let language: Void = appLanguage.refresh()
             if viewModel == nil, isAuthenticated {
@@ -66,7 +80,11 @@ struct GeneralSettingsView: View {
             }
             Button(.commonCancel, role: .cancel) {}
         } message: {
-            Text(.settingsGeneralWatchPartySubtitle)
+            Text(WatchPartyEntry.turnOffMessage)
+        }
+        .onChange(of: WatchPartySession.shared.isEngaged) { _, engaged in
+            // The party ended while the question was open.
+            if !engaged { showLeaveWatchPartyAlert = false }
         }
     }
 
